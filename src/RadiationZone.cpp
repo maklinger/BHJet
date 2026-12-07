@@ -333,7 +333,7 @@ namespace bhjet
         std::vector<double> syn_abs_rate = Syncro.get_cyclosyn_absorption_rate();
         cyclosyn_selfabsorption_rate.resize(syn_abs_rate.size());
         for (size_t k = 0; k < syn_abs_rate.size(); k++) {
-            cyclosyn_selfabsorption_rate[k] = 1/ syn_abs_rate[k];
+            cyclosyn_selfabsorption_rate[k] = 1/(syn_abs_rate[k] + 1e-150);
         }
         cyclosyn_energy = Syncro.get_energy();
 
