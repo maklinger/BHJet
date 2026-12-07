@@ -63,50 +63,54 @@ namespace bhjet
         double zmax = jet_dyn.max;
         double zdiss = z_dissipation*r_g;
 
-        if (zdiss < zmin*pow(10, dlgz*1.5)) {
-            zdiss = zmin*pow(10, dlgz/2);
-            if (verbosity_level > 1)
-                std::cout << "z_dissipation<z_jet_launching, set z_dissipation=z_jet_launching*10^(dlgz/2)" << std::endl;
-            
-        } else if (zdiss > zmax*pow(10, -dlgz*1.5)) {
-            zdiss = zmax*pow(10, -dlgz/2);
-            if (verbosity_level > 1)
-                std::cout << "z_dissipation>z_max_calculation, set z_dissipation=z_max_calculation*10^(-dlgz/2)" << std::endl;
+        const double lgzmin = std::log10(zmin);
+        const double lgzmax = std::log10(zmax);
+        // determine N with dlgz'=d close to dlgz as given
+        const size_t N = std::max<size_t>(1, static_cast<size_t>(std::floor((lgzmax - lgzmin)/dlgz)));
+        const double d = (lgzmax - lgzmin)/static_cast<double>(N);   // dlgz'
+
+        const double lgzd = std::min(std::max(std::log10(zdiss), lgzmin), lgzmax);
+        const double t    = (lgzd - lgzmin)/d;
+        size_t idiss      = static_cast<size_t>(std::floor(t));
+        const double f    = t - static_cast<double>(idiss);
+
+        // snap to an existing edge if the sliver would be negligible
+        const double eps = 1e-6;
+        bool split = true;
+        if (f < eps)            { split = false; }                 // edge idiss
+        else if (f > 1.0 - eps) { split = false; idiss += 1; }     // edge idiss+1
+
+        // edges
+        std::vector<double> lgedge;
+        lgedge.reserve(N + 2);
+        for (size_t k = 0; k <= N; ++k) {
+            lgedge.push_back(lgzmin + k*d);
+            if (split && k == idiss) lgedge.push_back(lgzd);
         }
+        lgedge.back() = lgzmax;                      // avoid round-off at the end
 
-        n_zones= static_cast<size_t>(std::log10(zmax/zmin)/dlgz);
-        size_t N1 = static_cast<size_t>(std::log10(zdiss*pow(10, -dlgz/2)/zmin)/dlgz);
-        double dlgz1 = std::log10(zdiss*pow(10, -dlgz/2)/zmin)/static_cast<double>(N1);
-        size_t N2 = n_zones - N1 - 1;
-        double dlgz2 = std::log10(zmax/(zdiss*pow(10, dlgz/2)))/static_cast<double>(N2);
-        
+        n_zones = lgedge.size() - 1;                 // N or N+1
+        // first zone with dissipation
+        const size_t first_diss_zone = split ? idiss + 1 : idiss;
+
+        // uses n_zones to resize all grid arrays
         reinit_grid_arrays();
-        // std::cout<< "Nzones=" << n_zones << ", N1=" << N1 << std::endl;
 
-        for (size_t i = 0; i < n_zones; i++)
-        {
+        for (size_t i = 0; i < n_zones; ++i) {
             // std::cout<< "zone " << i << std::endl;
             // calculate the size of the next zone (formerly "jetgrid")
             // fills z_min_grid and z_height_grid
             // calc_grid_next_zone(i, cut, zcut);
-            if(i<N1) {
-                z_min_grid[i] = zmin*pow(10, dlgz1 * i);
-                z_center_grid[i] = zmin*pow(10, dlgz1 * (i+0.5));
-                z_height_grid[i] = zmin*(pow(10, dlgz1 * (i+1)) - pow(10, dlgz1 * i));
-            } else if(i==N1){
-                z_min_grid[i] = zdiss*pow(10, -dlgz/2);
-                z_center_grid[i] = zdiss;
-                z_height_grid[i] = zdiss*(pow(10, dlgz/2) - pow(10, -dlgz/2));
-            } else {
-                z_min_grid[i] = zdiss*pow(10, dlgz/2 + dlgz2 * (i-N1-1));
-                z_center_grid[i] = zdiss*pow(10, dlgz/2 +  dlgz2 * (i-N1-1+0.5));
-                z_height_grid[i] = zdiss*(pow(10, dlgz/2 + dlgz2 * (i-N1-1+1)) - pow(10, dlgz/2 + dlgz2 * (i-N1-1)));
-            }
-
+            const double zlo = std::pow(10., lgedge[i]);
+            const double zhi = std::pow(10., lgedge[i+1]);
+            z_min_grid[i]    = zlo;
+            z_height_grid[i] = zhi - zlo;
+            z_center_grid[i] = std::pow(10., 0.5*(lgedge[i] + lgedge[i+1]));
             // calculate the parameters of the cell (formerly "bljetpars")
-            calc_zone_properties(i);
+            calc_zone_properties(i, i>= first_diss_zone);
             // bljetpars(z, jet_dyn, nozzle_ener, tshift, zone, spline_speed, acc_speed);
         }
+
     }
 
     // For information on this velocity profile see Lucchini et al. 2018
@@ -222,7 +226,7 @@ namespace bhjet
         }
     }
 
-    void BLJet::calc_zone_properties(size_t i)
+    void BLJet::calc_zone_properties(size_t i, bool dissipating)
     {
         if (verbosity_level > 1)
             std::cout << "BLJet::calc_zone_properties " << i << std::endl;
@@ -286,15 +290,16 @@ namespace bhjet
         }
         // temperature_shift_grid[i] = 1.;
 
-        if (z_center_grid[i] < z_dissipation * r_g)
-        {
-            fraction_nonthermal_electrons_grid[i] = 0.0;
-            fraction_nonthermal_protons_grid[i] = 0.0;
-        }
-        else
+        // if (z_min_grid[i] < z_dissipation * r_g)
+        if (dissipating) // to avoid rounding issues
         {
             fraction_nonthermal_electrons_grid[i] = fraction_nonthermal_electrons;
             fraction_nonthermal_protons_grid[i] = fraction_nonthermal_protons;
+        }
+        else
+        {
+            fraction_nonthermal_electrons_grid[i] = 0.0;
+            fraction_nonthermal_protons_grid[i] = 0.0;
         }
         factor_break_electrons_grid[i] = factor_break_electrons;
         factor_break_protons_grid[i] = factor_break_protons;
