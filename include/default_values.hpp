@@ -68,6 +68,7 @@ namespace bhjet {
         static constexpr double DEFAULT_DLGP_ELECTRON = 0.1;
         static constexpr double DEFAULT_DLGP_PROTON = 0.1;
         static constexpr double DEFAULT_DLGP_CYCLOSYN = 0.1;
+        static constexpr double DEFAULT_DLOGP_CYCLOSYN_EL_INTEGRATION = 0.3;
         static constexpr double DEFAULT_DLGP_COMPTON = 0.15;
     }
 }

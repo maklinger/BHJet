@@ -313,7 +313,7 @@ namespace bhjet
         photon_observed_luminosity_electron_cyclosyn = std::vector<double>(nsyn, 1e-100);
 
         auto tstart = std::chrono::steady_clock::now();
-        kariba::Cyclosyn Syncro(nsyn);
+        kariba::Cyclosyn Syncro(nsyn, dlogp_cyclosyn_el_integration);
         if(verbosity_level > 2) std::cout << "syn_min:" << syn_min << "Hz, syn_max:" << syn_max << "Hz, nsyn:" << nsyn << std::endl;
         // std::cout << "after" << std::endl;
         Syncro.set_frequency(syn_min, syn_max);
