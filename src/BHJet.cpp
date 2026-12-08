@@ -99,7 +99,8 @@ namespace bhjet
                 jet_dynamics->get_index_injected_electrons_grid()[i],
                 jet_dynamics->get_index_injected_protons_grid()[i],
                 include_counterjet, force_compton, compton_switch,
-                compton_threshold, dlgp_electron, dlgp_proton, dlgp_cyclosyn, dlgp_compton,
+                compton_threshold, dlgp_electron, dlgp_proton, dlgp_cyclosyn, 
+                dlogp_cyclosyn_el_integration, dlgp_compton,
                 profile_time, 
                 verbosity_level);
             
