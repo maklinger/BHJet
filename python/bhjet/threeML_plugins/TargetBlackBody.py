@@ -19,28 +19,31 @@ class TargetBlackBody(BHJetTarget, metaclass=FunctionMeta):
             initial value : -3.5
             min : -10
             max : 10
-
+            fix: True
         lg_energy_density :
             desc : energy density (log10 erg/cm^3)
             initial value : -9
             min : -20
             max : 10
-
+            fix: True
         lg_luminosity :
             desc : luminosity (log10 erg/s)
             initial value : 44
             min : 0
             max : 60
+            fix: True
         lg_distance :
             desc : distance to source (log10, in kpc)
             initial value : 4
             min : 0
             max : 10
+            fix: True
         redshift :
             desc : redshift of source
             initial value : 0.00428
             min : 0
             max : 1000
+            fix: True
     """
 
     def _setup(self, target_name="blackbody"):

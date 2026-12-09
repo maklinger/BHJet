@@ -120,9 +120,11 @@ namespace bhjet
                 index_injected_electrons_grid[i],
                 index_injected_protons_grid[i],
                 include_counterjet, force_compton, compton_switch,
-                compton_threshold, profile_time, verbosity_level,
-                cutoff_type_grid[i]);
-            
+                compton_threshold, dlgp_electron, dlgp_proton, dlgp_cyclosyn, 
+                dlogp_cyclosyn_el_integration, dlgp_compton,
+                profile_time, 
+                verbosity_level, cutoff_type_grid[i]);
+          
             if (verbosity_level > 2)
 #pragma omp critical(bhjet_zone_logging)
                 std::cout << "Adding targets in zone " << i << std::endl;

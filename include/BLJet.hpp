@@ -118,7 +118,7 @@ namespace bhjet
         void calc_nozzle_energetics_equipartition();
 
         void calc_grid_next_zone(size_t i, size_t &cut, double &zcut);
-        void calc_zone_properties(size_t i);
+        void calc_zone_properties(size_t i, bool dissipating);
 
         void compute_jet_dynamics() override;
     };

@@ -5,8 +5,11 @@ from astromodels.functions.function import (
     Function1D,
     FunctionMeta
 )
+import time
 
 from bhjet import BLJet, BHJet
+from threeML.io.logging import setup_logger
+logger = setup_logger(__name__)
 
 keV2erg = 1.60218e-9
 eV2erg = 1.60218e-12
@@ -23,121 +26,151 @@ class BHJetPlugin(Function1D, metaclass=FunctionMeta):
             initial value : 9
             min : 0
             max : 15
+            fix: True
         lg_jet_power_eddington :
             desc : Jet power (log10, in Edddingtion luminosities)
             initial value : -5
             min : -10
             max : 5
+            fix: True
         lg_z_jet_launching :
             desc : start of jet (log10, in r_g)
             initial value : 0.3
             min : 0
             max : 5
+            fix: True
         lg_r_initial :
             desc : initial width of jet (log10, in r_g)
             initial value : 0.7
             min : 0
             max : 5
+            fix: True
         lg_z_end_of_acceleration :
             desc : distance along jet where bulk acceleration stops (log10, in r_g)
             initial value : 5.3
             min : 0
             max : 10
+            fix: True
         lg_z_dissipation :
             desc : distance along jet where non-thermal dissipation starts (log10, in r_g)
             initial value : 2
             min : 0
             max : 10
+            fix: True
         lg_z_max_calculation :
             desc : distance along jet until where emission is calculated (log10, in r_g)
             initial value : 5.5
             min : 0
             max : 10
+            fix: True
         lg_sigma_final :
             desc : magnetisation at z_end_of_acceleration (log10)
             initial value : 0
             min : -5
             max : 5
+            fix: True
         lg_gamma_final :
             desc : bulk Lorentz factor at z_end_of_acceleration (log10)
             initial value : 1
             min : 1e-5
             max : 5
+            fix: True
         plasma_beta_jet_base :
             desc : plasma beta at jet base
             initial value : 0
             min : 0
             max : 1e5
+            fix: True
         lg_electron_temperature_jet_base :
             desc : electron temperature at jet base (log10, in keV)
             initial value : 3.5
             min : 0
             max : 10
+            fix: True
         gamma_acceleration_exponent :
             desc : exponent of jet acceleration
             initial value : 0.5
             min : 0
             max : 10
+            fix: True
         lg_opening_angle_constant :
             desc : opening angle constant (log10)
             initial value : -0.82
             min : -5
             max : 5
+            fix: True
         lg_fraction_nonthermal_electrons :
             desc : fraction of non-thermal electrons (log10)
             initial value : -1
             min : -10
             max : 0
+            fix: True
         lg_fraction_nonthermal_protons :
             desc : fraction of non-thermal protons (log10)
             initial value : -1
             min : -10
             max : 0
+            fix: True
         lg_factor_break_electrons :
             desc : factor of non-thermal electron break momentum (log10)
             initial value : 0
             min : -10
             max : 10
+            fix: True
         lg_factor_break_protons :
             desc : factor of non-thermal proton break momentum (log10)
             initial value : 0
             min : -10
             max : 10
+            fix: True
         lg_factor_max_energy_electrons :
             desc : factor of non-thermal electron max. momentum (log10)
             initial value : 0
             min : -10
             max : 10
+            fix: True
         lg_factor_max_energy_protons :
             desc : factor of non-thermal proton max. momentum (log10)
             initial value : 0
             min : -10
             max : 10
+            fix: True
         index_injected_electrons :
             desc : injected spectral index of non-thermal electrons 
             initial value : 2
             min : -10
             max : 10
+            fix: True
         index_injected_protons :
             desc : injected spectral index of non-thermal protons 
             initial value : 2
             min : -10
             max : 10
+            fix: True
         theta_obs :
             desc : viewing angle (in degrees) 
             initial value : 17
             min : 0
             max : 180
+            fix: True
         lg_distance :
             desc : distance to source (log10, in kpc)
             initial value : 4
             min : 0
             max : 10
+            fix: True
         redshift :
             desc : redshift of source
             initial value : 0.00428
             min : 0
             max : 1000
+            fix: True
+        lg_z_aperture :
+            desc : value of z (log10, in rg) until which the jet is integrated
+            initial value : 5.5
+            min : 0
+            max : 100
+            fix: True
 
     """
 
@@ -159,7 +192,7 @@ class BHJetPlugin(Function1D, metaclass=FunctionMeta):
         self.Emin_keV = 1e-3 * Emin_eV
         self.Emax_keV = 1e-3 * Emax_eV
         self.Egrid_keV = 10**np.arange(np.log10(self.Emin_keV), np.log10(self.Emax_keV), 0.1)
-        self.FEgrid_cm2s = 1e-100 * np.ones_like(self.Egrid_keV)
+        # self.FEgrid_cm2s = 1e-100 * np.ones_like(self.Egrid_keV)
 
         # some initial parameters
         self.bljet = BLJet(
@@ -240,7 +273,6 @@ class BHJetPlugin(Function1D, metaclass=FunctionMeta):
         for name in list(self.targets.keys()):
             self.remove_target(name)
 
-
     # -------------------------------------------------
     # Units
     # -------------------------------------------------
@@ -269,6 +301,7 @@ class BHJetPlugin(Function1D, metaclass=FunctionMeta):
         self.theta_obs.unit = u.dimensionless_unscaled
         self.lg_distance.unit = u.dimensionless_unscaled
         self.redshift.unit = u.dimensionless_unscaled
+        self.lg_z_aperture.unit = u.dimensionless_unscaled
 
     # noinspection PyPep8Naming
     def evaluate(self, 
@@ -296,7 +329,8 @@ class BHJetPlugin(Function1D, metaclass=FunctionMeta):
         index_injected_protons,
         theta_obs,
         lg_distance,
-        redshift
+        redshift,
+        lg_z_aperture
     ):
 
         # x_ in keV
@@ -385,18 +419,24 @@ class BHJetPlugin(Function1D, metaclass=FunctionMeta):
 
             for target in self.targets.values():
                 target.update_internal_parameters()
-            
+
             self.bhjet.compute_full_jet(photon_energy_grid=self.Egrid_keV*keV2erg)
-            self.FEgrid_cm2s = self.bhjet.get_observed_photon_flux_total()
-            bad = ~np.isfinite(self.FEgrid_cm2s) | (self.FEgrid_cm2s < 0)
-            self.FEgrid_cm2s[bad] = 1e-99
 
             self.cached_params = current_params
 
-        return unit_ * np.exp(
+        self.FEgrid_cm2s = self.bhjet.get_observed_photon_integrated_flux_total(
+            0, 10**lg_z_aperture * self.bljet.r_g
+        )
+
+        bad = ~np.isfinite(self.FEgrid_cm2s) | (self.FEgrid_cm2s < 0)
+        self.FEgrid_cm2s[bad] = 1e-99
+
+        BHJet_flux = np.exp(
             np.interp(
                 np.log(x_),
                 np.log(self.Egrid_keV),
                 np.log(self.FEgrid_cm2s / self.Egrid_keV +1e-100),
                 left=-1e100, right=-1e100))
+
+        return unit_ * BHJet_flux
 

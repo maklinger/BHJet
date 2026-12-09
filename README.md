@@ -50,6 +50,11 @@ If the environment already exists and the YAML has changed, update it with
 With the environment active, run this from the BHJet repository:
 
 ```shell
+pip install git+https://github.com/maklinger/BHJet.git@modularUpdate
+```
+or
+
+```shell
 python -m pip install --no-build-isolation -v .
 ```
 
@@ -62,8 +67,16 @@ If you need to make edits for BHJet or Kariba (or are here because you forgot ho
 ```shell
 python -m pip install --no-build-isolation --force-reinstall --no-deps -v .
 ```
-If you change any of the cpp you also need to regenerate the bindings with: `litgen_bindings/generate_bindings.py`
+or 
 
+```shell
+git clone https://github.com/maklinger/BHJet.git bhjet
+cd bhjet
+git switch modularUpdate
+pip install .
+```
+
+If you change any of the cpp you also need to regenerate the bindings with: `litgen_bindings/generate_bindings.py`
 
 
 ### OpenMP threads (!!)
