@@ -69,47 +69,69 @@ namespace bhjet
         size_t n_bins_phot = observed_photon_energy_grid.size();
         observed_photon_flux_total = std::vector<double>(n_bins_phot, 0.0);
         radiation_zones = std::vector<RadiationZone>(jet_dynamics->n_zones);
-        bool force_compton = false;
+        std::vector<double> z_center_grid = jet_dynamics->get_z_center_grid();
+        std::vector<double> radius_grid = jet_dynamics->get_radius_grid();
+        std::vector<double> z_height_grid = jet_dynamics->get_z_height_grid();
+        std::vector<double> beta_gamma_grid = jet_dynamics->get_beta_gamma_grid();
+        std::vector<double> magnetic_field_grid = jet_dynamics->get_magnetic_field_grid();
+        std::vector<double> electron_density_grid = jet_dynamics->get_electron_density_grid();
+        std::vector<double> proton_density_grid = jet_dynamics->get_proton_density_grid();
+        std::vector<double> electron_temperature_grid = jet_dynamics->get_electron_temperature_grid();
+        std::vector<double> proton_temperature_grid = jet_dynamics->get_proton_temperature_grid();
+        std::vector<double> fraction_nonthermal_electrons_grid = jet_dynamics->get_fraction_nonthermal_electrons_grid();
+        std::vector<double> fraction_nonthermal_protons_grid = jet_dynamics->get_fraction_nonthermal_protons_grid();
+        std::vector<double> factor_break_electrons_grid = jet_dynamics->get_factor_break_electrons_grid();
+        std::vector<double> factor_break_protons_grid = jet_dynamics->get_factor_break_protons_grid();
+        std::vector<double> factor_max_energy_electrons_grid = jet_dynamics->get_factor_max_energy_electrons_grid();
+        std::vector<double> factor_max_energy_protons_grid = jet_dynamics->get_factor_max_energy_protons_grid();
+        std::vector<double> index_injected_electrons_grid = jet_dynamics->get_index_injected_electrons_grid();
+        std::vector<double> index_injected_protons_grid = jet_dynamics->get_index_injected_protons_grid();
+        std::vector<int> cutoff_type_grid = jet_dynamics->get_cutoff_type_grid();
         bool compton_switch = true;
         // double compton_threshold = 1e-5;
-        for (size_t i = 0; i < jet_dynamics->n_zones; i++)
+        // each iteration writes only to its own RadiationZone.
+#pragma omp parallel for schedule(dynamic)
+        for (std::ptrdiff_t zone = 0; zone < static_cast<std::ptrdiff_t>(jet_dynamics->n_zones); zone++)
         {
-            tstart = std::chrono::steady_clock::now();
+            size_t i = static_cast<size_t>(zone);
+            auto zone_start = std::chrono::steady_clock::now();
             // always do compton emission in first two zones
-            force_compton = (i < 2);
+            bool force_compton = (i < 2);
             if (verbosity_level > 1)
+#pragma omp critical(bhjet_zone_logging)
                 std::cout << "Computing zone " << i << std::endl;
             radiation_zones[i] = RadiationZone(
-                jet_dynamics->get_magnetic_field_grid()[i],
-                jet_dynamics->get_radius_grid()[i],
-                jet_dynamics->get_z_height_grid()[i],
+                magnetic_field_grid[i],
+                radius_grid[i],
+                z_height_grid[i],
                 "cylinder",
-                jet_dynamics->get_beta_gamma_grid()[i],
+                beta_gamma_grid[i],
                 theta_obs, distance, redshift,
-                jet_dynamics->get_electron_density_grid()[i],
-                jet_dynamics->get_proton_density_grid()[i],
-                jet_dynamics->get_electron_temperature_grid()[i],
-                jet_dynamics->get_proton_temperature_grid()[i],
-                jet_dynamics->get_fraction_nonthermal_electrons_grid()[i],
-                jet_dynamics->get_fraction_nonthermal_protons_grid()[i],
-                jet_dynamics->get_factor_break_electrons_grid()[i],
-                jet_dynamics->get_factor_break_protons_grid()[i],
-                jet_dynamics->get_factor_max_energy_electrons_grid()[i],
-                jet_dynamics->get_factor_max_energy_protons_grid()[i],
-                jet_dynamics->get_index_injected_electrons_grid()[i],
-                jet_dynamics->get_index_injected_protons_grid()[i],
+                electron_density_grid[i],
+                proton_density_grid[i],
+                electron_temperature_grid[i],
+                proton_temperature_grid[i],
+                fraction_nonthermal_electrons_grid[i],
+                fraction_nonthermal_protons_grid[i],
+                factor_break_electrons_grid[i],
+                factor_break_protons_grid[i],
+                factor_max_energy_electrons_grid[i],
+                factor_max_energy_protons_grid[i],
+                index_injected_electrons_grid[i],
+                index_injected_protons_grid[i],
                 include_counterjet, force_compton, compton_switch,
                 compton_threshold, dlgp_electron, dlgp_proton, dlgp_cyclosyn, 
                 dlogp_cyclosyn_el_integration, dlgp_compton,
                 profile_time, 
-                verbosity_level);
-            
+                verbosity_level, cutoff_type_grid[i]);
+          
             if (verbosity_level > 2)
+#pragma omp critical(bhjet_zone_logging)
                 std::cout << "Adding targets in zone " << i << std::endl;
             for (size_t b = 0; b < target_list.size(); b++)
             {
                 auto [energies, energy_densities] = target_list[b]->get_target_energy_grid_and_density(
-                    jet_dynamics->get_z_center_grid()[i], jet_dynamics->get_beta_gamma_grid()[i], theta_obs,
+                    z_center_grid[i], beta_gamma_grid[i], theta_obs,
                     observed_photon_energy_grid[0], observed_photon_energy_grid[observed_photon_energy_grid.size()-1]
                 );
                 radiation_zones[i].add_target_photon_field(energies, energy_densities, target_list[b]->name);
@@ -118,14 +140,17 @@ namespace bhjet
             radiation_zones[i].compute_particles();
             radiation_zones[i].compute_radiation(observed_photon_energy_grid);
 
-            // total emission
+            if (profile_time)
+                computation_times[i + 1] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - zone_start).count();
+        }
+
+        for (size_t i = 0; i < jet_dynamics->n_zones; i++)
+        {
+            // Keep total emission serial to preserve the accumulation order
             add_emission_on_interpolated_grid(
                 radiation_zones[i].get_observed_photon_energy_grid_total(),
                 radiation_zones[i].get_observed_photon_flux_total(),
                 observed_photon_energy_grid, observed_photon_flux_total);
-
-            if (profile_time)
-                computation_times[i + 1] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - tstart).count();
         }
         // black bodies
         for (size_t b = 0; b < target_list.size(); b++)

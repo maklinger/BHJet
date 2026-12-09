@@ -37,6 +37,8 @@ namespace bhjet {
         static constexpr bool DEFAULT_CALC_PAIR_CONTENT_FROM_PLASMA_BETA = false;
         static constexpr double DEFAULT_PLASMA_BETA_JET_BASE = 1;
         static constexpr double DEFAULT_DLGZ = 0.1;
+        static constexpr double DEFAULT_F_PARTICLE_DISSPIATION_INDEX = 0; 
+        static constexpr double DEFAULT_F_SHOCK_HEATING_FACTOR = 1; 
 
 
         // Radiation zone
@@ -60,6 +62,7 @@ namespace bhjet {
         static constexpr double DEFAULT_FACTOR_MAX_ENERGY_PROTONS = 1.;
         static constexpr double DEFAULT_INDEX_INJECTED_ELECTRONS = 2.;
         static constexpr double DEFAULT_INDEX_INJECTED_PROTONS = 2.;
+        static constexpr int DEFAULT_CUTOFF_TYPE = 0;
         static constexpr bool DEFAULT_INCLUDE_COUNTERJET = true;
         static constexpr bool DEFAULT_FORCE_COMPTON_CALCULATION = false;
         static constexpr bool DEFAULT_COMPTON_SWITCH = true;

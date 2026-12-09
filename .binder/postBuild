@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+KARIBA_REVISION="6ca6968adf8568e99b2010212fd1419a79d94d35"
+KARIBA_DIR="$REPO_ROOT/kariba"
+
+# Keep the source in the writable repository checkout. CMake is told about
+# this location explicitly below because the default sibling path is outside
+# Binder's writable home directory.
+if [[ ! -d "$KARIBA_DIR/.git" ]]; then
+    git clone https://github.com/rubyduncan/kariba.git "$KARIBA_DIR"
+fi
+git -C "$KARIBA_DIR" fetch --depth 1 origin "$KARIBA_REVISION"
+git -C "$KARIBA_DIR" checkout --detach "$KARIBA_REVISION"
+
+CMAKE_ARGS="-Dkariba_SOURCE_DIR=$KARIBA_DIR" \
+    python -m pip install --no-build-isolation -v "$REPO_ROOT"
+python "$REPO_ROOT/tutorials/smoke_test.py"

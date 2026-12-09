@@ -74,6 +74,7 @@ namespace bhjet
             factor_break_electrons, factor_break_protons,
             factor_max_energy_electrons, factor_max_energy_protons,
             index_injected_electrons, index_injected_protons;
+        int cutoff_type;
         std::string geometry;
         bool include_counterjet = defaults::DEFAULT_INCLUDE_COUNTERJET;
         bool force_compton_calculation = defaults::DEFAULT_FORCE_COMPTON_CALCULATION;
@@ -143,7 +144,8 @@ namespace bhjet
             double dlogp_cyclosyn_el_integration_ = defaults::DEFAULT_DLOGP_CYCLOSYN_EL_INTEGRATION,
             double dlgp_compton_ = defaults::DEFAULT_DLGP_COMPTON,
             bool profile_time_ = defaults::DEFAULT_PROFILE_TIME,
-            size_t verbosity_level_ = defaults::DEFAULT_VERBOSITY_LEVEL)
+            size_t verbosity_level_ = defaults::DEFAULT_VERBOSITY_LEVEL,
+            int cutoff_type_ = defaults::DEFAULT_CUTOFF_TYPE)
             : magnetic_field(magnetic_field_), radius(radius_), height(height_), geometry(geometry_),
               bulk_momentum(bulk_momentum_), theta_obs(theta_obs_), distance(distance_),
               redshift(redshift_), electron_number_density(electron_number_density_),
@@ -155,6 +157,7 @@ namespace bhjet
               factor_max_energy_electrons(factor_max_energy_electrons_),
               factor_max_energy_protons(factor_max_energy_protons_),
               index_injected_electrons(index_injected_electrons_), index_injected_protons(index_injected_protons_),
+              cutoff_type(cutoff_type_),
               include_counterjet(include_counterjet_),
               force_compton_calculation(force_compton_calculation_), compton_switch(compton_switch_),
               compton_threshold(compton_threshold_),
@@ -191,7 +194,6 @@ namespace bhjet
         std::vector<double> get_timescale_photon_cyclosyn_selfabsorption_energy(){return cyclosyn_energy;};
         std::vector<double> get_timescale_photon_escape(std::vector<double> momentum);
 
-
         double get_electron_max_momentum();
         double get_electron_break_momentum();
 
@@ -216,15 +218,42 @@ namespace bhjet
             photon_energy_grid_electron_compton, photon_observed_luminosity_electron_compton,
             photon_energy_grid_total, photon_observed_luminosity_total;
 
+        /**
+        * @name Observed photon spectra
+        * @brief Observer-frame photon energy grids, luminosities,
+        *        and number fluxes.
+        *
+        * All returned vectors are evaluated on their corresponding
+        * photon energy grids.
+        *
+        * @note Photon fluxes are expressed per logarithmic energy
+        *       interval, not per unit energy.
+        *
+        * @{
+        */
+
+        // Electron cyclo-synchrotron
+
+        /// Observed photon energy grid for cyclo-synchrotron emission
         std::vector<double> get_observed_photon_energy_grid_electron_cyclosyn();
+
+        /// Observed photon luminosity cyclo-synchrotron emission
         std::vector<double> get_observed_photon_luminosity_electron_cyclosyn();
+    
+        /// Observed photon flux for cyclo-synchrotron emission [ph cm^-2 s^-1]
         std::vector<double> get_observed_photon_flux_electron_cyclosyn();
+
+        /// Electron inverse Compton
         std::vector<double> get_observed_photon_energy_grid_electron_compton();
         std::vector<double> get_observed_photon_luminosity_electron_compton();
         std::vector<double> get_observed_photon_flux_electron_compton();
+
+        /// Total emission out 
         std::vector<double> get_observed_photon_energy_grid_total();
         std::vector<double> get_observed_photon_luminosity_total();
         std::vector<double> get_observed_photon_flux_total();
+
+        /// @}
 
         std::vector<double> get_computation_times();
 
